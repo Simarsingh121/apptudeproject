@@ -1,0 +1,215 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <iomanip>
+using namespace std;
+
+const char KEY = 'K';
+
+string encryptDecrypt(string text) {
+    for (char &c : text) {
+        c = c ^ KEY;
+    }
+    return text;
+}
+
+class Account {
+private:
+    string accNo;
+    string name;
+    double balance;
+
+public:
+    void createAccount() {
+        cout << "\nEnter Account Number: ";
+        cin >> accNo;
+        cout << "Enter Name: ";
+        cin.ignore();
+        getline(cin, name);
+        cout << "Enter Initial Balance: ";
+        cin >> balance;
+        cout << "\nAccount Created Successfully!\n";
+    }
+
+    void deposit(double amount) {
+        balance += amount;
+        cout << "\nAmount Deposited. New Balance: " << balance << endl;
+    }
+
+    bool withdraw(double amount) {
+        if (amount > balance) {
+            cout << "\nInsufficient Balance!\n";
+            return false;
+        }
+        balance -= amount;
+        cout << "\nWithdrawal Successful. New Balance: " << balance << endl;
+        return true;
+    }
+
+    void showInfo() const {
+        cout << "\nAccount Number: " << accNo
+             << "\nName: " << name
+             << "\nBalance: " << balance << endl;
+    }
+
+    string getAccNo() const { return accNo; }
+
+    string serialize() const {
+        return accNo + "|" + name + "|" + to_string(balance);
+    }
+
+    void deserialize(string data) {
+        size_t pos1 = data.find('|');
+        size_t pos2 = data.find('|', pos1 + 1);
+        accNo = data.substr(0, pos1);
+        name = data.substr(pos1 + 1, pos2 - pos1 - 1);
+        balance = stod(data.substr(pos2 + 1));
+    }
+};
+
+void saveAccount(Account acc) {
+    ofstream fout("accounts.dat", ios::app);
+    string encrypted = encryptDecrypt(acc.serialize());
+    fout << encrypted << endl;
+    fout.close();
+}
+
+bool findAccount(string accNo, Account &foundAcc) {
+    ifstream fin("accounts.dat");
+    string line;
+    while (getline(fin, line)) {
+        string decrypted = encryptDecrypt(line);
+        Account temp;
+        temp.deserialize(decrypted);
+        if (temp.getAccNo() == accNo) {
+            foundAcc = temp;
+            fin.close();
+            return true;
+        }
+    }
+    fin.close();
+    return false;
+}
+
+void updateAccount(Account updatedAcc) {
+    ifstream fin("accounts.dat");
+    ofstream fout("temp.dat");
+
+    string line;
+    while (getline(fin, line)) {
+        string decrypted = encryptDecrypt(line);
+        Account temp;
+        temp.deserialize(decrypted);
+
+        if (temp.getAccNo() == updatedAcc.getAccNo())
+            fout << encryptDecrypt(updatedAcc.serialize()) << endl;
+        else
+            fout << encryptDecrypt(temp.serialize()) << endl;
+    }
+
+    fin.close();
+    fout.close();
+    remove("accounts.dat");
+    rename("temp.dat", "accounts.dat");
+}
+
+int main() {
+    int choice;
+    do {
+        cout << "\n==============================\n";
+        cout << "   BANKING SYSTEM MENU\n";
+        cout << "==============================\n";
+        cout << "1. Create Account\n";
+        cout << "2. Deposit Money\n";
+        cout << "3. Withdraw Money\n";
+        cout << "4. Check Balance\n";
+        cout << "5. Exit\n";
+        cout << "Enter choice: ";
+        cin >> choice;
+
+        if (choice == 1) {
+            Account acc;
+            acc.createAccount();
+            saveAccount(acc);
+        } 
+        else if (choice == 2) {
+            string accNo;
+            double amount;
+            cout << "\nEnter Account Number: ";
+            cin >> accNo;
+            Account acc;
+            if (findAccount(accNo, acc)) {
+                cout << "Enter Amount to Deposit: ";
+                cin >> amount;
+                acc.deposit(amount);
+                updateAccount(acc);
+            } else {
+                cout << "\nAccount Not Found!\n";
+            }
+        } 
+        else if (choice == 3) {
+            string accNo;
+            double amount;
+            cout << "\nEnter Account Number: ";
+            cin >> accNo;
+            Account acc;
+            if (findAccount(accNo, acc)) {
+                cout << "Enter Amount to Withdraw: ";
+                cin >> amount;
+                if (acc.withdraw(amount))
+                    updateAccount(acc);
+            } else {
+                cout << "\nAccount Not Found!\n";
+            }
+        } 
+        else if (choice == 4) {
+            string accNo;
+            cout << "\nEnter Account Number: ";
+            cin >> accNo;
+            Account acc;
+            if (findAccount(accNo, acc)) {
+                acc.showInfo();
+            } else {
+                cout << "\nAccount Not Found!\n";
+            }
+        }
+
+    } while (choice != 5);
+
+    cout << "\nThank you for using the Banking System!\n";
+    return 0;
+}
+
+
+
+
+output
+==============================
+   BANKING SYSTEM MENU
+==============================
+1. Create Account
+2. Deposit Money
+3. Withdraw Money
+4. Check Balance
+5. Exit
+Enter choice: 2
+
+Enter Account Number: 1001
+Enter Amount to Deposit: 3000
+
+Amount Deposited. New Balance: 13000
+
+==============================
+   BANKING SYSTEM MENU
+==============================
+1. Create Account
+2. Deposit Money
+3. Withdraw Money
+4. Check Balance
+5. Exit
+Enter choice: 3
+
+Enter Account Number: 1001
+Enter Amount to Withdraw: 2500
+
+Withdrawal Successful. New Balance: 10500
